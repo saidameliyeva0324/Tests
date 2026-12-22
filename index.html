@@ -1,0 +1,682 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Islomiy Testlar — Avto Bosqich (A/B/C)</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      min-height: 100vh;
+      background: linear-gradient(160deg, #03120f, #092922);
+      color: #f3f8f6;
+      padding: 14px;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      overflow-x: hidden;
+    }
+    canvas#rain, canvas#fx { position: fixed; inset: 0; pointer-events: none; }
+    canvas#rain { z-index: 1; opacity: 0.25; }
+    canvas#fx { z-index: 99; }
+
+    .app {
+      position: relative;
+      z-index: 5;
+      width: 100%;
+      max-width: 760px;
+      background: #0d3229;
+      border: 1px solid rgba(231, 194, 109, 0.35);
+      border-radius: 22px;
+      padding: 18px;
+      box-shadow: 0 18px 45px rgba(0, 0, 0, 0.45);
+    }
+    .app.err { animation: shake 0.35s ease; border-color: #ef4444; }
+    @keyframes shake {
+      0%,100% { transform: translateX(0); }
+      25% { transform: translateX(-6px); }
+      75% { transform: translateX(6px); }
+    }
+
+    .top {
+      display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;
+      padding-bottom: 12px; margin-bottom: 14px; border-bottom: 1px solid rgba(231, 194, 109, 0.25);
+    }
+    .top h1 { font-size: 1.25rem; color: #e7c26d; }
+    .top p { font-size: 0.8rem; color: #a8c7bd; }
+    .top-right { display: flex; gap: 8px; align-items: center; }
+    .badge { padding: 6px 12px; border-radius: 999px; background: rgba(231,194,109,0.2); color: #e7c26d; font-weight: 700; font-size: 0.82rem; }
+
+    .screen { display: none; }
+    .screen.active { display: block; }
+
+    .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 14px; }
+    @media (max-width: 560px) { .stats { grid-template-columns: repeat(2, 1fr); } }
+    .stat { background: #144438; border: 1px solid rgba(231,194,109,0.22); border-radius: 12px; padding: 10px; text-align: center; }
+    .stat b { display: block; font-size: 1.1rem; color: #e7c26d; }
+    .stat span { font-size: 0.75rem; color: #a8c7bd; }
+
+    label { display: block; margin-bottom: 6px; color: #c4dcd4; font-size: 0.9rem; }
+    input {
+      width: 100%; padding: 12px 14px; border-radius: 12px;
+      border: 1px solid rgba(231,194,109,0.35); background: #061c17; color: #fff; font-size: 1rem; margin-bottom: 14px;
+    }
+
+    .btn {
+      width: 100%; padding: 13px; border-radius: 12px; border: none; font-weight: 700; font-size: 1rem; cursor: pointer;
+    }
+    .btn-sm { width: auto; padding: 7px 12px; font-size: 0.85rem; }
+    .btn-gold { background: linear-gradient(135deg, #f3d27d, #c8962e); color: #061c17; }
+    .btn-soft { background: #144438; color: #fff; border: 1px solid rgba(231,194,109,0.3); }
+    .btn-red { background: rgba(239,68,68,0.25); color: #fecaca; border: 1px solid #ef4444; }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+
+    .hud { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px; font-size: 0.9rem; color: #b7d3ca; margin-bottom: 8px; }
+    .bar-wrap { height: 8px; background: #071f19; border-radius: 999px; overflow: hidden; margin-bottom: 12px; }
+    .bar { height: 100%; width: 0%; background: linear-gradient(90deg, #e7c26d, #22c55e); transition: width 0.25s; }
+
+    .q-card { background: #144438; border: 1px solid rgba(231,194,109,0.28); border-radius: 16px; padding: 16px; margin-bottom: 12px; }
+    .tag { display: inline-block; background: rgba(231,194,109,0.2); color: #e7c26d; padding: 3px 10px; border-radius: 999px; font-size: 0.78rem; font-weight: 700; margin-bottom: 8px; }
+    .q-text { font-size: 1.08rem; line-height: 1.45; font-weight: 600; }
+
+    .opts { display: grid; gap: 9px; }
+    .opt {
+      width: 100%; display: flex; align-items: center; gap: 10px; text-align: left;
+      padding: 12px 14px; border-radius: 12px; border: 1px solid rgba(231,194,109,0.28);
+      background: #061c17; color: #fff; font-size: 0.96rem; cursor: pointer;
+    }
+    .letter { width: 28px; height: 28px; border-radius: 8px; background: rgba(231,194,109,0.2); color: #e7c26d; display: grid; place-items: center; font-weight: 800; flex-shrink: 0; }
+    .opt.ok { background: rgba(34,197,94,0.25); border-color: #22c55e; }
+    .opt.bad { background: rgba(239,68,68,0.28); border-color: #ef4444; }
+
+    .fb { margin-top: 12px; padding: 12px; border-radius: 12px; font-size: 0.92rem; display: none; }
+    .fb.ok { display: block; background: rgba(34,197,94,0.2); border: 1px solid #22c55e; }
+    .fb.bad { display: block; background: rgba(239,68,68,0.24); border: 1px solid #ef4444; }
+    .hint { margin-top: 8px; text-align: center; font-size: 0.85rem; color: #b7d3ca; min-height: 20px; }
+
+    .res-box { text-align: center; background: #144438; border: 1px solid rgba(231,194,109,0.3); border-radius: 18px; padding: 20px; margin-bottom: 12px; }
+    .res-num { font-size: 2.3rem; font-weight: 900; color: #e7c26d; margin: 6px 0; }
+
+    .tbl-wrap { max-height: 280px; overflow: auto; border: 1px solid rgba(231,194,109,0.25); border-radius: 12px; background: #061c17; margin: 10px 0; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.84rem; min-width: 420px; }
+    th, td { padding: 9px 10px; text-align: left; border-bottom: 1px solid rgba(231,194,109,0.14); }
+    th { background: #134136; color: #e7c26d; }
+
+    .modal { position: fixed; inset: 0; background: rgba(0,0,0,0.72); display: none; justify-content: center; align-items: center; z-index: 200; padding: 16px; }
+    .modal.open { display: flex; }
+    .modal-card { width: 100%; max-width: 350px; background: #0d3229; border: 1px solid #e7c26d; border-radius: 16px; padding: 18px; }
+    .modal-card h3 { color: #e7c26d; margin-bottom: 8px; }
+    .modal-card p { color: #c4dcd4; font-size: 0.9rem; margin-bottom: 10px; }
+  </style>
+</head>
+<body>
+  <canvas id="rain"></canvas>
+  <canvas id="fx"></canvas>
+
+  <main class="app" id="app">
+    <div class="top">
+      <div>
+        <h1>Islomiy Testlar</h1>
+        <p id="subInfo">500 savol • 50 bosqich (avto) • A/B/C</p>
+      </div>
+      <div class="top-right">
+        <span class="badge" id="rankBadge">Boshlang‘ich</span>
+        <button type="button" class="btn btn-soft btn-sm" id="btnAdminOpen">Admin</button>
+      </div>
+    </div>
+
+    <!-- BOSHQICHLAR PANELISIZ KIRISH EKRANI -->
+    <section class="screen active" id="homeScreen">
+      <div class="stats">
+        <div class="stat"><b id="stLevels">0/50</b><span>Bosqich</span></div>
+        <div class="stat"><b id="stCorrect">0</b><span>To‘g‘ri</span></div>
+        <div class="stat"><b id="stBank">500</b><span>Savollar</span></div>
+        <div class="stat"><b id="stRank">Boshlang‘ich</b><span>Daraja</span></div>
+      </div>
+
+      <label for="nameInput">Ishtirokchi ismi</label>
+      <input id="nameInput" type="text" placeholder="Ismingizni kiriting" maxlength="40" />
+
+      <button type="button" class="btn btn-gold" id="btnStart">Testni boshlash</button>
+    </section>
+
+    <!-- TEST EKRANI -->
+    <section class="screen" id="quizScreen">
+      <div class="hud">
+        <span>Bosqich: <b id="hudLvl">1/50</b></span>
+        <span>Savol: <b id="hudQ">1/10</b></span>
+        <span>Ball: <b id="hudScore">0</b></span>
+        <span>Vaqt: <b id="hudTime">25s</b></span>
+      </div>
+      <div class="bar-wrap"><div class="bar" id="bar"></div></div>
+
+      <div class="q-card">
+        <div class="tag" id="qTag">Mavzu</div>
+        <div class="q-text" id="qText"></div>
+      </div>
+      <div class="opts" id="optsBox"></div>
+      <div class="fb" id="fbBox"></div>
+      <div class="hint" id="hintBox"></div>
+    </section>
+
+    <!-- NATIJA EKRANI -->
+    <section class="screen" id="resultScreen">
+      <div class="res-box">
+        <div id="resTitle" style="color:#b7d3ca;"></div>
+        <div class="res-num" id="resScore">0/10</div>
+        <div id="resRank" style="color:#e7c26d;font-weight:700;"></div>
+        <div id="resMsg" style="margin-top:6px;"></div>
+      </div>
+      <div class="row">
+        <button type="button" class="btn btn-gold" id="btnNextLvl">Keyingi bosqich</button>
+        <button type="button" class="btn btn-soft" id="btnHome">Bosh sahifa</button>
+      </div>
+    </section>
+
+    <!-- ADMIN PANEL (FAQAT SHU YERDA TARIXNI TOZALASH BOR) -->
+    <section class="screen" id="adminScreen">
+      <div class="top" style="margin-bottom:8px;">
+        <div>
+          <h1 style="font-size:1.15rem;">Admin Panel</h1>
+          <p>Barcha ishtirokchilar natijalari</p>
+        </div>
+        <button type="button" class="btn btn-soft btn-sm" id="btnAdminClose">Yopish</button>
+      </div>
+      <div class="tbl-wrap">
+        <table>
+          <thead>
+            <tr><th>#</th><th>Ism</th><th>Bosqich</th><th>Ball</th><th>Foiz</th><th>Sana</th></tr>
+          </thead>
+          <tbody id="adminTbody"></tbody>
+        </table>
+      </div>
+      <div class="row">
+        <button type="button" class="btn btn-gold" id="btnCsv">CSV yuklash</button>
+        <button type="button" class="btn btn-red" id="btnClear">Tarixni tozalash</button>
+      </div>
+    </section>
+  </main>
+
+  <!-- PAROL / XABAR MODALI -->
+  <div class="modal" id="modal">
+    <div class="modal-card">
+      <h3 id="mTitle">Admin kirish</h3>
+      <p id="mText">Parolni kiriting (0324):</p>
+      <input id="mInput" type="password" placeholder="Parol" style="display:none;" />
+      <div class="row" style="margin-top:0;">
+        <button type="button" class="btn btn-gold" id="mOk">OK</button>
+        <button type="button" class="btn btn-soft" id="mCancel">Bekor</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const PIN = "0324";
+      const LEVELS = 50;
+      const PER_LVL = 10;
+      const TARGET_BANK = 500;
+      const LETTERS = ["A", "B", "C"];
+      const KEY_STATE = "islom_test_auto_state_v1";
+      const KEY_HIST = "islom_test_auto_hist_v1";
+
+      const BASE_BANK = [
+        { t: "Qur’on", q: "Qur’oni Karimda nechta sura bor?", o: ["112 ta", "114 ta", "120 ta"], a: 1, n: "114 ta sura." },
+        { t: "Qur’on", q: "Qur’oni Karim necha poradan iborat?", o: ["28 pora", "30 pora", "32 pora"], a: 1, n: "30 pora." },
+        { t: "Qur’on", q: "Qur’ondagi eng uzun sura qaysi?", o: ["Baqara", "Oli Imron", "Niso"], a: 0, n: "Baqara surasi (286 oyat)." },
+        { t: "Qur’on", q: "Qur’ondagi eng qisqa sura qaysi?", o: ["Ixlos", "Kavsar", "Asr"], a: 1, n: "Kavsar surasi (3 oyat)." },
+        { t: "Qur’on", q: "Bismillahsiz boshlanadigan yagona sura qaysi?", o: ["Tavba", "Anfol", "Yunus"], a: 0, n: "Tavba surasi." },
+        { t: "Qur’on", q: "Ikki marta Bismillah kelgan sura qaysi?", o: ["Naml", "Qasas", "Nur"], a: 0, n: "Naml surasi." },
+        { t: "Qur’on", q: "Qur’onning yuragi deb atalgan sura qaysi?", o: ["Mulk", "Yosin", "Rahmon"], a: 1, n: "Yosin surasi." },
+        { t: "Qur’on", q: "Qur’onning bir qismiga teng deb maqtalgan sura?", o: ["Ixlos", "Falaq", "Nos"], a: 0, n: "Ixlos surasi." },
+        { t: "Qur’on", q: "Qur’onning birinchi nozil bo‘lgan surasi qaysi?", o: ["Fotiha", "Alaq", "Qalam"], a: 1, n: "Alaq surasining ilk oyatlari." },
+        { t: "Qur’on", q: "Qur’ondagi eng oxirgi sura qaysi?", o: ["Falaq", "Nos", "Ixlos"], a: 1, n: "Nos surasi." },
+        { t: "Qur’on", q: "Fotiha surasi necha oyatdan iborat?", o: ["5 oyat", "7 oyat", "9 oyat"], a: 1, n: "7 oyat." },
+        { t: "Qur’on", q: "Oyatul Kursiy qaysi surada joylashgan?", o: ["Baqara", "Oli Imron", "Hashr"], a: 0, n: "Baqara surasi, 255-oyat." },
+        { t: "Qur’on", q: "Qaysi sura barcha namozlarda o‘qilishi shart?", o: ["Ixlos", "Fotiha", "Asr"], a: 1, n: "Fotiha surasi." },
+        { t: "Qur’on", q: "Makkiy suralar asosan qayerda nozil bo‘lgan?", o: ["Madina", "Makka", "Toif"], a: 1, n: "Hijratgacha Makkada." },
+        { t: "Qur’on", q: "Madaniy suralar qaysi davrga tegishli?", o: ["Hijratdan keyin", "Vahiydan avval", "Badrdan oldin"], a: 0, n: "Hijratdan keyingi davr." },
+        { t: "Qur’on", q: "Qur’on qaysi tilda nozil bo‘lgan?", o: ["Forscha", "Arabcha", "Suryoniy"], a: 1, n: "Arab tilida." },
+        { t: "Qur’on", q: "Qur’on nozil bo‘la boshlagan kecha qanday ataladi?", o: ["Baroat", "Qadr", "Me’roj"], a: 1, n: "Laylatul Qadr." },
+        { t: "Qur’on", q: "Qur’onda nomi zikr etilgan sahoba kim?", o: ["Zayd ibn Horisa", "Abu Bakr", "Umar"], a: 0, n: "Zayd ibn Horisa (r.a.)." },
+        { t: "Qur’on", q: "Qur’onda nomi zikr etilgan ayol kim?", o: ["Xadicha", "Maryam", "Oisha"], a: 1, n: "Maryam (a.s.)." },
+        { t: "Qur’on", q: "Sajda oyatlari nechta (Hanafiy mazhabida)?", o: ["12 ta", "14 ta", "15 ta"], a: 1, n: "14 ta." },
+
+        { t: "Aqida", q: "Imon shartlari nechta?", o: ["5 ta", "6 ta", "7 ta"], a: 1, n: "6 ta." },
+        { t: "Aqida", q: "Islomning besh ruknidan biri qaysi?", o: ["Zakot", "Sadaqa", "Qurban"], a: 0, n: "Shahodat, namoz, zakot, ro‘za, haj." },
+        { t: "Aqida", q: "Vahiy farishtasi kim?", o: ["Isrofil", "Jabroil", "Azroil"], a: 1, n: "Jabroil (a.s.)." },
+        { t: "Aqida", q: "Rizq va yomg‘irga mas’ul farishta kim?", o: ["Mikoil", "Malik", "Rizvon"], a: 0, n: "Mikoil (a.s.)." },
+        { t: "Aqida", q: "Surni chaladigan farishta kim?", o: ["Isrofil", "Munkar", "Nakir"], a: 0, n: "Isrofil (a.s.)." },
+        { t: "Aqida", q: "Jon oluvchi farishta kim?", o: ["Azroil", "Jabroil", "Mikoil"], a: 0, n: "Azroil (a.s.)." },
+        { t: "Aqida", q: "Jannat qo‘riqchisi bo‘lgan farishta kim?", o: ["Molik", "Rizvon", "Isrofil"], a: 1, n: "Rizvon (a.s.)." },
+        { t: "Aqida", q: "Do‘zax qo‘riqchisi bo‘lgan farishta kim?", o: ["Molik", "Rizvon", "Jabroil"], a: 0, n: "Molik (a.s.)." },
+        { t: "Aqida", q: "Amallarni yozib boruvchi farishtalar qanday ataladi?", o: ["Kiraman kotibin", "Harut-Marut", "Hafaza"], a: 0, n: "Kiraman kotibin." },
+        { t: "Aqida", q: "Tavhid kalimasi nimani anglatadi?", o: ["Allohning yagonaligini", "Faqirlikni", "Safarni"], a: 0, n: "Allohning yagonaligi." },
+        { t: "Aqida", q: "Qadarga iymon nimani bildiradi?", o: ["Yaxshi-yomon Allohdan", "Faqat tushni", "Faqat taqvimni"], a: 0, n: "Yaxshilik va yomonlik Allohning ilmi va irodasi bilan." },
+        { t: "Aqida", q: "Samoviy kitoblarning oxirgisi qaysi?", o: ["Injil", "Qur’oni Karim", "Zabur"], a: 1, n: "Qur’oni Karim." },
+        { t: "Aqida", q: "Payg‘ambarlarning muhrisi kim?", o: ["Iso (a.s.)", "Muhammad ﷺ", "Muso (a.s.)"], a: 1, n: "Muhammad ﷺ." },
+        { t: "Aqida", q: "Shirkning eng katta zarari nimada?", o: ["Tavhidni buzadi", "Vaqt oladi", "Mol kamaytiradi"], a: 0, n: "Allohga sherik keltirish eng og‘ir gunoh." },
+        { t: "Aqida", q: "Kalimai Toyyiba qanday boshlanadi?", o: ["La ilaha illalloh", "Subhanalloh", "Allohu akbar"], a: 0, n: "La ilaha illalloh Muhammadur rasululloh." },
+        { t: "Aqida", q: "Allohning go‘zal ismlari nechta (mashhur rivoyatda)?", o: ["77 ta", "99 ta", "101 ta"], a: 1, n: "99 ta." },
+        { t: "Aqida", q: "As-Somad ismining ma’nosi nima?", o: ["Barchaga behojat", "Kechiruvchi", "Eshituvchi"], a: 0, n: "Hech kimga muhtoj emas, barcha unga muhtoj." },
+        { t: "Aqida", q: "Al-G‘ofur sifatining ma’nosi nima?", o: ["Ko‘p mag‘firat qiluvchi", "Ko‘ruvchi", "Qodir"], a: 0, n: "Mag‘firat qiluvchi." },
+        { t: "Aqida", q: "Ar-Rozzoq sifatining ma’nosi nima?", o: ["Rizq beruvchi", "Yaratuvchi", "Hukmron"], a: 0, n: "Rizq beruvchi." },
+        { t: "Aqida", q: "Oxirat kuniga iymon nimaga kiradi?", o: ["Imon shartlariga", "Sunnatga", "Odobga"], a: 0, n: "6 imon shartidan biri." },
+
+        { t: "Fiqh", q: "Kuniga necha mahal farz namoz o‘qiladi?", o: ["3 mahal", "5 mahal", "6 mahal"], a: 1, n: "5 mahal." },
+        { t: "Fiqh", q: "Tahoratning farzlari nechta?", o: ["3 ta", "4 ta", "6 ta"], a: 1, n: "4 ta." },
+        { t: "Fiqh", q: "G‘uslning farzlari nechta (Hanafiy)?", o: ["2 ta", "3 ta", "4 ta"], a: 1, n: "Og‘iz, burun, butun badan." },
+        { t: "Fiqh", q: "Tayammum qaysi holatda qilinadi?", o: ["Suv topilmasa", "Safar qisqa bo‘lsa", "Juma kuni"], a: 0, n: "Suv bo‘lmaganda yoki ishlatishga zarar bo‘lganda." },
+        { t: "Fiqh", q: "Ramazon ro‘zasi qaysi oyda farz?", o: ["Sha’bon", "Ramazon", "Shavvol"], a: 1, n: "Ramazon oyi." },
+        { t: "Fiqh", q: "Haj ibodati qaysi oyda ado etiladi?", o: ["Muharram", "Zulhijja", "Safar"], a: 1, n: "Zulhijja oyi." },
+        { t: "Fiqh", q: "Zakotning nisobi nimaga asoslanadi?", o: ["Oltin/kumush qiymatiga", "Uy soniga", "Yoshga"], a: 0, n: "Nisob miqdoriga." },
+        { t: "Fiqh", q: "Puldan beriladigan zakot miqdori qancha?", o: ["1%", "2.5%", "5%"], a: 1, n: "2.5% (qirqdan biri)." },
+        { t: "Fiqh", q: "Fitr sadaqasi qachon beriladi?", o: ["Ramazon oxirida", "Muharramda", "Rajabda"], a: 0, n: "Ramazon hayiti namozigacha." },
+        { t: "Fiqh", q: "Juma namozi nechta rakat farz?", o: ["2 rakat", "4 rakat", "6 rakat"], a: 0, n: "2 rakat farz." },
+        { t: "Fiqh", q: "Vitr namozining hukmi (Hanafiy)?", o: ["Vojib", "Sunnat", "Mustahab"], a: 0, n: "Vojib." },
+        { t: "Fiqh", q: "Namozda qiblaga yuzlanish nima deyiladi?", o: ["Istiqboli qibla", "Takbir", "Qiroat"], a: 0, n: "Istiqboli qibla." },
+        { t: "Fiqh", q: "Safar namozida to‘rt rakatli farz qanday o‘qiladi?", o: ["2 rakat qasr", "6 rakat", "O‘qilmaydi"], a: 0, n: "Qasr qilib 2 rakat." },
+        { t: "Fiqh", q: "Ro‘zani buzadigan asosiy omil nima?", o: ["Yeb-ichish", "Uxlash", "Yurish"], a: 0, n: "Qasddan yeb-ichish." },
+        { t: "Fiqh", q: "Qaysi namozda azon aytilmaydi?", o: ["Hayit namozida", "Juma namozida", "Shomda"], a: 0, n: "Hayit va janoza namozlarida." },
+        { t: "Fiqh", q: "Mahsiga mash tortish muddati (muqim uchun)?", o: ["1 kecha-kunduz", "3 kecha-kunduz", "5 kun"], a: 0, n: "1 kecha-kunduz (24 soat)." },
+        { t: "Fiqh", q: "Musofir uchun mahsiga mash muddati?", o: ["1 kun", "3 kecha-kunduz", "7 kun"], a: 1, n: "3 kecha-kunduz (72 soat)." },
+        { t: "Fiqh", q: "Ushrdan zakot chiqarish qaysi narsaga tegishli?", o: ["Dehqonchilik hosili", "Kiyim", "Avtomobil"], a: 0, n: "Yer hosili." },
+        { t: "Fiqh", q: "Sadaqai joriya nima?", o: ["Davomli savobli amal", "Bir martalik sovg‘a", "Qarz"], a: 0, n: "Vafotdan keyin ham savobi yetib turuvchi amal." },
+        { t: "Fiqh", q: "Meros ilmi qanday ataladi?", o: ["Faroyiz", "Sarf", "Balog‘at"], a: 0, n: "Faroyiz ilmi." },
+
+        { t: "Siyrat", q: "Payg‘ambarimiz ﷺ qayerda tug‘ilganlar?", o: ["Madina", "Makka", "Toif"], a: 1, n: "Makka (571-yil)." },
+        { t: "Siyrat", q: "Otalarining ismlari nima?", o: ["Abdulloh", "Abu Tolib", "Hamza"], a: 0, n: "Abdulloh ibn Abdulmuttalib." },
+        { t: "Siyrat", q: "Onalarining ismlari nima?", o: ["Xadicha", "Omina", "Halima"], a: 1, n: "Omina bint Vahb." },
+        { t: "Siyrat", q: "Sut onalari kim edi?", o: ["Halima Sa’diya", "Safiya", "Sumayya"], a: 0, n: "Halima Sa’diya (r.a.)." },
+        { t: "Siyrat", q: "Necha yoshda vahiy boshlangan?", o: ["35", "40", "45"], a: 1, n: "40 yoshda." },
+        { t: "Siyrat", q: "Ilk vahiy qayerda tushgan?", o: ["Savr g‘ori", "Hiro g‘ori", "Uhud"], a: 1, n: "Hiro g‘ori." },
+        { t: "Siyrat", q: "Birinchi iymon keltirgan ayol kim?", o: ["Oisha", "Xadicha", "Fotima"], a: 1, n: "Xadicha (r.a.)." },
+        { t: "Siyrat", q: "Hijrat qaysi shaharga bo‘lgan?", o: ["Makka", "Madina", "Basra"], a: 1, n: "Madina (622-yil)." },
+        { t: "Siyrat", q: "Hijratda hamroh bo‘lgan sahoba kim?", o: ["Abu Bakr", "Umar", "Usmon"], a: 0, n: "Abu Bakr Siddiq (r.a.)." },
+        { t: "Siyrat", q: "Madinada qurilgan ilk masjid qaysi?", o: ["Qubo masjidi", "Aqso", "Qiblatayn"], a: 0, n: "Qubo masjidi." },
+        { t: "Siyrat", q: "Badr g‘azoti hijriy nechanchi yilda bo‘lgan?", o: ["1-yil", "2-yil", "3-yil"], a: 1, n: "Hijriy 2-yil." },
+        { t: "Siyrat", q: "Uhud g‘azoti qaysi yilda bo‘lgan?", o: ["2-yil", "3-yil", "5-yil"], a: 1, n: "Hijriy 3-yil." },
+        { t: "Siyrat", q: "Xandaq (Ahzob) g‘azoti qaysi yilda?", o: ["3-yil", "5-yil", "8-yil"], a: 1, n: "Hijriy 5-yil." },
+        { t: "Siyrat", q: "Hudaybiya sulhi qachon tuzilgan?", o: ["4-yil", "6-yil", "9-yil"], a: 1, n: "Hijriy 6-yil." },
+        { t: "Siyrat", q: "Makkaning fathi qaysi yilda bo‘lgan?", o: ["6-yil", "8-yil", "10-yil"], a: 1, n: "Hijriy 8-yil." },
+        { t: "Siyrat", q: "Vido hajida necha sahoba qatnashgan?", o: ["10 ming", "100 mingdan ortiq", "5 ming"], a: 1, n: "100 mingdan ziyod." },
+        { t: "Siyrat", q: "Payg‘ambarimiz ﷺ ning kenja qizlari kim?", o: ["Zaynab", "Fotima", "Ruqayya"], a: 1, n: "Fotima (r.a.)." },
+        { t: "Siyrat", q: "Amakilari Hamza (r.a.) qanday unvon olgan?", o: ["Asadulloh", "Sayfulloh", "Zunnurayn"], a: 0, n: "Allohning sheri." },
+        { t: "Siyrat", q: "Isro va Me’roj voqeasi qaysi shahardan boshlangan?", o: ["Madina", "Makka", "Toif"], a: 1, n: "Masjidul Haromdan." },
+        { t: "Siyrat", q: "Payg‘ambarimiz ﷺ necha yoshda vafot etganlar?", o: ["60", "63", "65"], a: 1, n: "63 yoshda." },
+
+        { t: "Hadis", q: "Sahihi Buxoriy muallifi kim?", o: ["Muslim", "Buxoriy", "Termiziy"], a: 1, n: "Imom al-Buxoriy." },
+        { t: "Hadis", q: "Sahihi Muslim muallifi kim?", o: ["Muslim", "Nasoiy", "Abu Dovud"], a: 0, n: "Imom Muslim ibn Hajjoj." },
+        { t: "Hadis", q: "Sihohi Sitta nechta hadis to‘plamini anglatadi?", o: ["4 ta", "6 ta", "8 ta"], a: 1, n: "6 ta sahih to‘plam." },
+        { t: "Hadis", q: "Hadis ilmidagi 'Sanad' nimani anglatadi?", o: ["Rivoyatchilar zanjiri", "Kitob muqovasi", "Bob nomi"], a: 0, n: "Rivoyatchilar silsilasi." },
+        { t: "Hadis", q: "Hadisdagi 'Matn' nima?", o: ["Hadisning so‘z/mazmuni", "Yil raqami", "Sahifa"], a: 0, n: "Rivoyat matni." },
+        { t: "Hadis", q: "Imom al-Buxoriy qayerda tug‘ilganlar?", o: ["Samarqand", "Buxoro", "Xiva"], a: 1, n: "Buxoro shahrida." },
+        { t: "Hadis", q: "Sunani Termiziy muallifi kim?", o: ["Imom Termiziy", "Imom Molik", "Imom Shofe’iy"], a: 0, n: "Imom Abu Iso at-Termiziy." },
+        { t: "Hadis", q: "Eng ko‘p hadis rivoyat qilgan sahoba kim?", o: ["Abu Hurayra", "Anas", "Jobir"], a: 0, n: "Abu Hurayra (r.a.)." },
+        { t: "Hadis", q: "Amallar niyatga bog‘liq hadisi qaysi kitobda birinchi?", o: ["Sahihi Buxoriy", "Muvatto", "Riyozus solihin"], a: 0, n: "Sahihi Buxoriy." },
+        { t: "Hadis", q: "Islomning go‘zalligi nimada deyilgan?", o: ["Befoyda gapni tark etish", "Ko‘p bahs", "Safar"], a: 0, n: "O‘ziga tegishsiz narsani tark etish." },
+
+        { t: "Sahobalar", q: "Birinchi roshid xalifa kim?", o: ["Umar", "Abu Bakr", "Usmon"], a: 1, n: "Abu Bakr Siddiq (r.a.)." },
+        { t: "Sahobalar", q: "Ikkinchi roshid xalifa kim?", o: ["Umar", "Ali", "Usmon"], a: 0, n: "Umar ibn Xattob (r.a.)." },
+        { t: "Sahobalar", q: "Uchinchi roshid xalifa kim?", o: ["Usmon", "Ali", "Talha"], a: 0, n: "Usmon ibn Affon (r.a.)." },
+        { t: "Sahobalar", q: "To‘rtinchi roshid xalifa kim?", o: ["Ali", "Zubayr", "Sa’d"], a: 0, n: "Ali ibn Abu Tolib (r.a.)." },
+        { t: "Sahobalar", q: "Zunnurayn (ikki nur sohibi) kim?", o: ["Usmon (r.a.)", "Umar (r.a.)", "Abu Bakr (r.a.)"], a: 0, n: "Usmon ibn Affon (r.a.)." },
+        { t: "Sahobalar", q: "Sayfulloh (Allohning qilichi) laqabli sahoba?", o: ["Xolid ibn Valid", "Bilol", "Sa’d"], a: 0, n: "Xolid ibn Valid (r.a.)." },
+        { t: "Sahobalar", q: "Birinchi muazzin sahoba kim?", o: ["Bilol ibn Raboh", "Abdulloh ibn Mas’ud", "Salman"], a: 0, n: "Bilol ibn Raboh (r.a.)." },
+        { t: "Sahobalar", q: "Asharai Mubashshara nechta sahobani bildiradi?", o: ["5 ta", "10 ta", "12 ta"], a: 1, n: "Tirikligidayoq jannat bashorati berilgan 10 sahoba." },
+        { t: "Sahobalar", q: "Qur’onni jamlab nusxalatgan xalifa kim?", o: ["Usmon (r.a.)", "Umar (r.a.)", "Abu Bakr (r.a.)"], a: 0, n: "Usmon (r.a.)." },
+        { t: "Sahobalar", q: "Xandaq qazishni taklif etgan sahoba kim?", o: ["Salmon Forsiy", "Amir", "Muoz"], a: 0, n: "Salmon Forsiy (r.a.)." },
+
+        { t: "Payg‘ambarlar", q: "Birinchi inson va payg‘ambar kim?", o: ["Nuh", "Odam", "Muso"], a: 1, n: "Odam (a.s.)." },
+        { t: "Payg‘ambarlar", q: "Zabur kimga nozil qilingan?", o: ["Muso", "Dovud", "Iso"], a: 1, n: "Dovud (a.s.)." },
+        { t: "Payg‘ambarlar", q: "Tavrot kimga nozil qilingan?", o: ["Muso", "Ibrohim", "Sulaymon"], a: 0, n: "Muso (a.s.)." },
+        { t: "Payg‘ambarlar", q: "Injil kimga nozil qilingan?", o: ["Iso", "Yahyo", "Zakariyo"], a: 0, n: "Iso (a.s.)." },
+        { t: "Payg‘ambarlar", q: "Xalilulloh (Allohning do‘sti) kim?", o: ["Ibrohim (a.s.)", "Nuh (a.s.)", "Yusuf (a.s.)"], a: 0, n: "Ibrohim (a.s.)." },
+        { t: "Payg‘ambarlar", q: "Kalimulloh (Alloh bilan so‘zlashgan) kim?", o: ["Muso (a.s.)", "Iso (a.s.)", "Dovud (a.s.)"], a: 0, n: "Muso (a.s.)." },
+        { t: "Payg‘ambarlar", q: "Kema qurgan payg‘ambar kim?", o: ["Nuh (a.s.)", "Hud (a.s.)", "Solih (a.s.)"], a: 0, n: "Nuh (a.s.)." },
+        { t: "Payg‘ambarlar", q: "Sabr timsoli bo‘lgan payg‘ambar kim?", o: ["Ayyub (a.s.)", "Yunus (a.s.)", "Lut (a.s.)"], a: 0, n: "Ayyub (a.s.)." },
+        { t: "Payg‘ambarlar", q: "Nahang qornida qolgan payg‘ambar kim?", o: ["Yunus (a.s.)", "Ilyos (a.s.)", "Al-Yasa"], a: 0, n: "Yunus (a.s.)." },
+        { t: "Payg‘ambarlar", q: "Tush ta’biri bilan mashhur payg‘ambar?", o: ["Yusuf (a.s.)", "Ya’qub (a.s.)", "Ismoil (a.s.)"], a: 0, n: "Yusuf (a.s.)." },
+
+        { t: "Tarix", q: "Hijriy yil hisobi qaysi voqeadan boshlanadi?", o: ["Badr", "Hijrat", "Fath"], a: 1, n: "Hijratdan." },
+        { t: "Tarix", q: "Baytul Hikma qayerda faoliyat yuritgan?", o: ["Bag‘dod", "Qohira", "Cordoba"], a: 0, n: "Bag‘dodda." },
+        { t: "Tarix", q: "Imom A’zam Abu Hanifa qayerda yashaganlar?", o: ["Kufa", "Damashq", "Misr"], a: 0, n: "Kufa shahrida." },
+        { t: "Tarix", q: "Al-Qonun fit-tibb muallifi kim?", o: ["Ibn Sino", "Al-Xorazmiy", "Beruniy"], a: 0, n: "Abu Ali ibn Sino." },
+        { t: "Tarix", q: "Algebra asoschisi bo‘lgan olim kim?", o: ["Al-Xorazmiy", "Farobiy", "Farg‘oniy"], a: 0, n: "Muhammad al-Xorazmiy." },
+        { t: "Tarix", q: "Qaysi oy hijriy taqvimning birinchi oyi?", o: ["Muharram", "Safar", "Ramazon"], a: 0, n: "Muharram." },
+        { t: "Tarix", q: "Ashuro kuni qaysi oyda keladi?", o: ["Muharram", "Shavvol", "Rajab"], a: 0, n: "Muharramning 10-kuni." },
+        { t: "Tarix", q: "Qibla Quddusdan Makkaga qachon burilgan?", o: ["Hijratdan keyin", "Vahiydan avval", "Vido hajida"], a: 0, n: "Madinada." },
+        { t: "Tarix", q: "Masjidul Aqso qayerda joylashgan?", o: ["Quddus", "Makka", "Madina"], a: 0, n: "Quddus shahrida." },
+        { t: "Tarix", q: "Islomda ilk madrasalar qaysi asrda keng tarqalgan?", o: ["5-asr (h.)", "1-asr", "2-asr"], a: 0, n: "Saljuqiylar davrida." },
+
+        { t: "Axloq", q: "Salom berishning hukmi nima?", o: ["Sunnat", "Farz", "Harom"], a: 0, n: "Sunnat, alik olish vojib." },
+        { t: "Axloq", q: "Ota-onaga yaxshilik qilish qanday amal?", o: ["Eng ulug‘ farzlardan", "Ixtiyoriy", "Makruh"], a: 0, n: "Qur’onda alohida ta’kidlangan." },
+        { t: "Axloq", q: "Rostgo‘ylik nimaga boshlaydi?", o: ["Yaxshilikka", "Adovatga", "G‘aflatga"], a: 0, n: "Yaxshilikka, u esa jannatga." },
+        { t: "Axloq", q: "G‘iybat nima?", o: ["Yo‘q odamning aybini aytish", "Maqtash", "Maslahat"], a: 0, n: "Katta gunohlardan." },
+        { t: "Axloq", q: "Qo‘shni haqqi qanday?", o: ["Juda ulug‘", "E’tiborsiz", "Vaqtinchalik"], a: 0, n: "Jabroil (a.s.) ko‘p tavsiya qilgan." },
+        { t: "Axloq", q: "Qarzni vaqtida uzish qanday sifat?", o: ["Omonatdorlik", "Isrof", "Baxillik"], a: 0, n: "Omonatdorlik." },
+        { t: "Axloq", q: "Isrof nima?", o: ["Me’yordan oshirish", "Tejash", "Sadaqa"], a: 0, n: "Man etilgan." },
+        { t: "Axloq", q: "Bemor ziyorati qanday amal?", o: ["Savobli sunnat", "Harom", "Shart emas"], a: 0, n: "Birovning ko‘nglini ko‘taradi." },
+        { t: "Axloq", q: "Ilm olish kimlarga farz?", o: ["Har bir musulmonga", "Faqat kattalarga", "Faqat shaharda"], a: 0, n: "Erkak va ayolga." },
+        { t: "Axloq", q: "G‘azabni yutish qanday fazilat?", o: ["Kuchli iymon belgisi", "Zaiflik", "Kibr"], a: 0, n: "Haqiqiy kuch g‘azab paytida o‘zini tutish." }
+      ];
+
+      (function fillTo500() {
+        const topics = ["Qur’on", "Aqida", "Fiqh", "Siyrat", "Hadis", "Sahobalar", "Payg‘ambarlar", "Tarix", "Axloq", "Odob"];
+        const seedLen = BASE_BANK.length;
+        for (let i = 0; i < seedLen; i++) {
+          BASE_BANK[i] = {
+            t: BASE_BANK[i].t,
+            q: (i + 1) + "-savol: " + BASE_BANK[i].q,
+            o: BASE_BANK[i].o.slice(),
+            a: BASE_BANK[i].a,
+            n: BASE_BANK[i].n
+          };
+        }
+        let idx = 0;
+        while (BASE_BANK.length < TARGET_BANK) {
+          const src = BASE_BANK[idx % seedLen];
+          const num = BASE_BANK.length + 1;
+          const lvlGuess = Math.ceil(num / PER_LVL);
+          const slotGuess = ((num - 1) % PER_LVL) + 1;
+          const cleanQ = src.q.replace(/^\d+-savol:\s*/, "");
+          const shift = (num + idx) % 3;
+          const rotated = src.o.map((_, k) => src.o[(k + shift) % 3]);
+          const newAns = (src.a - shift + 3) % 3;
+          const topic = topics[num % topics.length];
+          BASE_BANK.push({
+            t: topic,
+            q: num + "-savol (" + lvlGuess + "-bosqich, " + slotGuess + "-test): " + cleanQ,
+            o: rotated,
+            a: newAns,
+            n: src.n
+          });
+          idx++;
+        }
+      })();
+
+      const mem = { state: { done: {}, correct: 0 }, hist: [] };
+      function loadState() {
+        try { const s = JSON.parse(localStorage.getItem(KEY_STATE)); if (s && s.done) return s; } catch (e) {}
+        return mem.state;
+      }
+      function saveState(s) { mem.state = s; try { localStorage.setItem(KEY_STATE, JSON.stringify(s)); } catch (e) {} }
+      function loadHist() {
+        try { const h = JSON.parse(localStorage.getItem(KEY_HIST)); if (Array.isArray(h)) return h; } catch (e) {}
+        return mem.hist;
+      }
+      function saveHist(h) { mem.hist = h; try { localStorage.setItem(KEY_HIST, JSON.stringify(h)); } catch (e) {} }
+
+      const $ = (id) => document.getElementById(id);
+      let curLvl = 1, deck = [], qI = 0, score = 0, timer = null, nextTimer = null, sec = 25, player = "";
+      let modalAction = null;
+      let isAdminUnlocked = false;
+      let clearArmed = false;
+
+      function clearAllTimers() { clearInterval(timer); clearTimeout(nextTimer); }
+      function show(id) {
+        document.querySelectorAll(".screen").forEach((s) => s.classList.remove("active"));
+        $(id).classList.add("active");
+        if (id !== "adminScreen") {
+          isAdminUnlocked = false;
+          clearArmed = false;
+          $("btnClear").textContent = "Tarixni tozalash";
+        }
+      }
+      function rankOf(c) {
+        if (c >= 350) return "Mutafakkir";
+        if (c >= 220) return "Ustoz";
+        if (c >= 120) return "Hofiz";
+        if (c >= 40) return "Bilimdon";
+        return "Boshlang‘ich";
+      }
+      function esc(s) { return String(s).replace(/[&<>"']/g, (m) => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m])); }
+
+      function renderHome() {
+        clearAllTimers();
+        const st = loadState();
+        const doneCount = Object.keys(st.done).length;
+        const rk = rankOf(st.correct);
+        $("stLevels").textContent = doneCount + "/" + LEVELS;
+        $("stCorrect").textContent = st.correct;
+        $("stBank").textContent = BASE_BANK.length;
+        $("stRank").textContent = rk;
+        $("rankBadge").textContent = rk;
+      }
+
+      function openModal(title, text, needPin, cb) {
+        $("mTitle").textContent = title;
+        $("mText").textContent = text;
+        $("mInput").style.display = needPin ? "block" : "none";
+        $("mInput").value = "";
+        modalAction = cb || null;
+        $("modal").classList.add("open");
+        if (needPin) setTimeout(() => $("mInput").focus(), 50);
+      }
+
+      $("mCancel").onclick = function () { $("modal").classList.remove("open"); modalAction = null; };
+      $("mOk").onclick = function () {
+        const val = $("mInput").value.trim();
+        const cb = modalAction;
+        $("modal").classList.remove("open");
+        modalAction = null;
+        if (cb) cb(val);
+      };
+
+      function startQuiz(lvl) {
+        clearAllTimers();
+        const name = $("nameInput").value.trim();
+        if (!name) { openModal("Diqqat", "Avval ismingizni kiriting.", false, null); return; }
+        player = name;
+        curLvl = Math.max(1, Math.min(LEVELS, lvl));
+        const startIdx = (curLvl - 1) * PER_LVL;
+        deck = BASE_BANK.slice(startIdx, startIdx + PER_LVL);
+        qI = 0; score = 0;
+        show("quizScreen");
+        renderQ();
+      }
+
+      function renderQ() {
+        clearAllTimers();
+        const item = deck[qI];
+        sec = 25;
+        $("hudLvl").textContent = curLvl + "/" + LEVELS;
+        $("hudQ").textContent = (qI + 1) + "/" + deck.length;
+        $("hudScore").textContent = score;
+        $("hudTime").textContent = sec + "s";
+        $("bar").style.width = ((qI / deck.length) * 100) + "%";
+        $("qTag").textContent = item.t + " • " + curLvl + "-bosqich";
+        $("qText").textContent = item.q;
+        $("fbBox").className = "fb";
+        $("fbBox").textContent = "";
+        $("hintBox").textContent = "";
+
+        const box = $("optsBox");
+        box.innerHTML = "";
+        item.o.forEach((opt, i) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "opt";
+          btn.innerHTML = '<span class="letter">' + LETTERS[i] + '</span><span>' + esc(opt) + '</span>';
+          btn.onclick = function () { answer(i); };
+          box.appendChild(btn);
+        });
+
+        timer = setInterval(function () {
+          sec--;
+          $("hudTime").textContent = sec + "s";
+          if (sec <= 0) { clearInterval(timer); answer(-1); }
+        }, 1000);
+      }
+
+      function answer(choice) {
+        clearAllTimers();
+        const item = deck[qI];
+        const btns = document.querySelectorAll(".opt");
+        btns.forEach((b) => { b.disabled = true; });
+        btns[item.a].classList.add("ok");
+
+        const fb = $("fbBox");
+        if (choice === item.a) {
+          score++;
+          $("hudScore").textContent = score;
+          fb.className = "fb ok";
+          fb.textContent = "To‘g‘ri! " + item.n;
+          burst(35);
+        } else {
+          if (choice >= 0) btns[choice].classList.add("bad");
+          fb.className = "fb bad";
+          fb.textContent = "Noto‘g‘ri! Javob: " + LETTERS[item.a] + ". " + item.n;
+          const app = $("app");
+          app.classList.remove("err");
+          void app.offsetWidth;
+          app.classList.add("err");
+        }
+
+        const isLast = qI + 1 >= deck.length;
+        $("hintBox").textContent = isLast ? "Bosqich yakunlanmoqda..." : "Keyingi testga o‘tilmoqda...";
+        nextTimer = setTimeout(function () {
+          if (!isLast) { qI++; renderQ(); }
+          else finish();
+        }, 1500);
+      }
+
+      function finish() {
+        clearAllTimers();
+        const pct = Math.round((score / deck.length) * 100);
+        const st = loadState();
+        st.correct += score;
+        if (score > (st.done[curLvl] || 0)) st.done[curLvl] = score;
+        saveState(st);
+
+        const hist = loadHist();
+        hist.unshift({ name: player, lvl: curLvl, score: score, total: deck.length, pct: pct, date: new Date().toLocaleString("uz-UZ") });
+        saveHist(hist);
+
+        $("bar").style.width = "100%";
+        if (curLvl < LEVELS) {
+          $("resTitle").textContent = player + " — " + curLvl + "-bosqich yakunlandi";
+          $("resScore").textContent = score + "/" + deck.length;
+          $("resRank").textContent = (curLvl + 1) + "-bosqichga o‘tilmoqda...";
+          $("resMsg").textContent = "Avto-o‘tish faol.";
+          if (score >= 7) burst(80);
+          show("resultScreen");
+          const nextLvl = curLvl + 1;
+          nextTimer = setTimeout(function () { startQuiz(nextLvl); }, 2000);
+        } else {
+          $("resTitle").textContent = player + " — Barcha 50 bosqich tugadi!";
+          $("resScore").textContent = score + "/" + deck.length;
+          $("resRank").textContent = "Daraja: " + rankOf(st.correct);
+          $("resMsg").textContent = "Tabriklaymiz!";
+          burst(120);
+          show("resultScreen");
+        }
+      }
+
+      function renderAdmin() {
+        const hist = loadHist();
+        const tb = $("adminTbody");
+        if (!hist.length) {
+          tb.innerHTML = '<tr><td colspan="6" style="text-align:center;color:#a8c7bd;">Hali natija yo‘q</td></tr>';
+          return;
+        }
+        tb.innerHTML = hist.map((r, i) =>
+          "<tr><td>" + (i + 1) + "</td><td>" + esc(r.name) + "</td><td>" + r.lvl + "</td><td>" + r.score + "/" + r.total + "</td><td>" + r.pct + "%</td><td>" + esc(r.date) + "</td></tr>"
+        ).join("");
+      }
+
+      $("btnStart").onclick = function () { startQuiz(1); };
+      $("btnNextLvl").onclick = function () { startQuiz(curLvl < LEVELS ? curLvl + 1 : 1); };
+      $("btnHome").onclick = function () { renderHome(); show("homeScreen"); };
+
+      $("btnAdminOpen").onclick = function () {
+        openModal("Admin Panel", "Parolni kiriting:", true, function (val) {
+          if (val === PIN) {
+            isAdminUnlocked = true;
+            renderAdmin();
+            show("adminScreen");
+          } else {
+            openModal("Xato", "Parol noto‘g‘ri!", false, null);
+          }
+        });
+      };
+      $("btnAdminClose").onclick = function () { renderHome(); show("homeScreen"); };
+
+      $("btnClear").onclick = function () {
+        if (!isAdminUnlocked) return;
+        if (!clearArmed) {
+          clearArmed = true;
+          $("btnClear").textContent = "Tasdiqlash: yana bosing";
+          setTimeout(function () {
+            clearArmed = false;
+            $("btnClear").textContent = "Tarixni tozalash";
+          }, 4000);
+          return;
+        }
+        clearArmed = false;
+        $("btnClear").textContent = "Tarixni tozalash";
+        saveState({ done: {}, correct: 0 });
+        saveHist([]);
+        curLvl = 1;
+        renderAdmin();
+        renderHome();
+        openModal("Bajarildi", "Tarix va bosqich progressi tozalandi.", false, null);
+      };
+
+      $("btnCsv").onclick = function () {
+        if (!isAdminUnlocked) return;
+        const hist = loadHist();
+        if (!hist.length) { openModal("Xabar", "Natija yo‘q.", false, null); return; }
+        const rows = [["#", "Ism", "Bosqich", "Ball", "Jami", "Foiz", "Sana"]].concat(
+          hist.map((r, i) => [i + 1, r.name, r.lvl, r.score, r.total, r.pct + "%", r.date])
+        );
+        const csv = rows.map((r) => r.map((v) => '"' + String(v).replace(/"/g, '""') + '"').join(",")).join("\n");
+        const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a"); a.href = url; a.download = "islomiy_test_auto_natijalar.csv"; a.click();
+        URL.revokeObjectURL(url);
+      };
+
+      const rc = $("rain"), rctx = rc.getContext("2d");
+      const chars = "ابتثجحخدذرزسشصضطظعغفقكلمنهوي";
+      let drops = [];
+      function resizeRain() {
+        rc.width = window.innerWidth; rc.height = window.innerHeight;
+        const n = Math.max(8, Math.floor(rc.width / 32));
+        drops = Array.from({ length: n }, () => ({ x: Math.random() * rc.width, y: Math.random() * rc.height, v: 1 + Math.random() * 1.5, c: chars[Math.floor(Math.random() * chars.length)] }));
+      }
+      setInterval(function () {
+        if (!rctx) return;
+        rctx.clearRect(0, 0, rc.width, rc.height);
+        rctx.fillStyle = "#e7c26d"; rctx.font = "20px serif";
+        for (let i = 0; i < drops.length; i++) {
+          const d = drops[i];
+          rctx.fillText(d.c, d.x, d.y);
+          d.y += d.v;
+          if (d.y > rc.height + 20) { d.y = -15; d.c = chars[Math.floor(Math.random() * chars.length)]; }
+        }
+      }, 45);
+      window.addEventListener("resize", resizeRain);
+      resizeRain();
+
+      const fc = $("fx"), fctx = fc.getContext("2d");
+      let parts = [], fxTimer = null;
+      function burst(n) {
+        fc.width = window.innerWidth; fc.height = window.innerHeight;
+        const cols = ["#e7c26d", "#22c55e", "#4ade80", "#ffffff"];
+        for (let i = 0; i < n; i++) parts.push({ x: Math.random() * fc.width, y: -10, vx: (Math.random() - 0.5) * 6, vy: 3 + Math.random() * 5, s: 5 + Math.random() * 5, c: cols[i % cols.length], life: 70 });
+        if (!fxTimer) {
+          fxTimer = setInterval(function () {
+            fctx.clearRect(0, 0, fc.width, fc.height);
+            parts = parts.filter((p) => p.life > 0);
+            for (const p of parts) { p.x += p.vx; p.y += p.vy; p.life--; fctx.fillStyle = p.c; fctx.fillRect(p.x, p.y, p.s, p.s * 0.7); }
+            if (!parts.length) { clearInterval(fxTimer); fxTimer = null; }
+          }, 20);
+        }
+      }
+
+      renderHome();
+    })();
+  </script>
+</body>
+</html>
